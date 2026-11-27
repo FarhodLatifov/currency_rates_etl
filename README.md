@@ -1,15 +1,28 @@
-## Что делает проект: ежедневный сбор курсов 160+ валют к USD и расчет дневной динамики.
+# Currency Rates ETL Pipeline
 
-## Архитектура и стек: Python, Apache Airflow (TaskFlow API), PostgreSQL, Docker Compose, SQL (CTE, Window Functions).
+Автоматизированный ETL-пайплайн для ежедневного сбора курсов 160+ мировых валют к USD, их идемпотентной загрузки в PostgreSQL и расчета дневной динамики через аналитическую SQL-витрину.
 
-## Инженерные решения (ключевое для собеседования):
+## Стек технологий
 
-### Идемпотентная загрузка через ON CONFLICT DO UPDATE (защита от дублей при перезапусках).
+- **Язык:** Python 3
+- **Оркестрация:** Apache Airflow 2.10 (TaskFlow API)
+- **Хранилище:** PostgreSQL 16
+- **Инфраструктура:** Docker, Docker Compose
+- **SQL:** DDL, `ON CONFLICT DO UPDATE` (UPSERT), CTE, оконные функции (`LAG`)
 
-### Составной PRIMARY KEY (rate_date, base_currency, target_currency) и CHECK (rate > 0).
+## Архитектура пайплайна
 
-### Автоматические ретраи (retries=2) при сбоях API.
-
-### Аналитическая витрина v_currency_dynamics с оконной функцией LAG().
-
-## Как запустить локально: 3 команды (docker compose up -d, применение init.sql и mart.sql, запуск DAG в UI).
+```text
+Public API (open.er-api.com)
+        │
+        ▼
+Apache Airflow DAG (rates_etl_pipeline, @daily)
+  ├── 1. extract()   — HTTP-запрос с таймаутом и проверкой статуса
+  ├── 2. transform() — очистка, приведение типов, фильтрация (rate > 0)
+  └── 3. load()      — пакетная загрузка (execute_values) с UPSERT
+        │
+        ▼
+PostgreSQL (таблица exchange_rates)
+        │
+        ▼
+SQL-витрина (VIEW v_currency_dynamics) — расчет daily_change и change_pct
