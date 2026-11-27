@@ -1,0 +1,29 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: rates_postgres
+    environment:
+      POSTGRES_USER: de_user
+      POSTGRES_PASSWORD: de_password
+      POSTGRES_DB: rates_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql:/docker-entrypoint-initdb.d
+       
+  airflow:
+      image: apache/airflow:2.10.4
+      container_name: rates_airflow
+      environment:
+          AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      ports:
+        - "8080:8080"
+      volumes:
+        - ./dags:/opt/airflow/dags
+      command: bash -c "pip install --no-cache-dir pandas && airflow standalone"
+      depends_on:
+        - postgres
+  
+volumes:
+  postgres_data:
